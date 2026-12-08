@@ -228,6 +228,12 @@ toggle.name = "Switch to Zensical light palette"
         with self.browser.new_context(
             viewport={"width": width, "height": height}, java_script_enabled=javascript,
         ) as context:
+            context.add_init_script("""
+                window.__decksicalSlidesReady = false;
+                document.addEventListener("decksical:slides-ready", () => {
+                    window.__decksicalSlidesReady = true;
+                }, { once: true });
+            """)
             context.tracing.start(screenshots=True, snapshots=True, sources=True)
             page = context.new_page()
             errors = self.watch_page_errors(page)
@@ -235,6 +241,8 @@ toggle.name = "Switch to Zensical light palette"
             try:
                 if path is not None:
                     page.goto(f"{self.base_url}/{path}", wait_until="networkidle")
+                    if javascript and page.locator(".slide").count():
+                        self.wait_for_slides_ready(page)
                 yield page
                 self.assertEqual(errors, [])
             except Exception as failure:
@@ -303,6 +311,9 @@ toggle.name = "Switch to Zensical light palette"
         finally:
             page.remove_listener("framenavigated", record_navigation)
 
+    def wait_for_slides_ready(self, page: Page) -> None:
+        page.wait_for_function("window.__decksicalSlidesReady === true")
+
     # Normal behavior
     # Right Arrow advances after entering a deck through instant navigation.
     def test_right_arrow_advances_after_entering_deck(self) -> None:
@@ -310,6 +321,7 @@ toggle.name = "Switch to Zensical light palette"
             page.get_by_role("link", name="Open fixture deck").click()
             expect(page).to_have_url(f"{self.base_url}/deck/first/")
             expect(page.locator(".slide")).to_be_visible()
+            self.wait_for_slides_ready(page)
 
             page.keyboard.press("ArrowRight")
             expect(page).to_have_url(f"{self.base_url}/deck/plain/")

@@ -257,3 +257,5 @@ document.addEventListener("keydown", (event) => {
   // Let Escape keep its browser default, including exiting fullscreen mode.
   if (event.key !== "Escape") event.preventDefault();
 });
+
+document.dispatchEvent(new Event("decksical:slides-ready"));
